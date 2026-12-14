@@ -1,42 +1,26 @@
 #!/usr/bin/env bash
+# deps: spectacle wl-clipboard
 
-# MagShot - A wrapper for Spectacle to copy screenshots as files to clipboard (Wayland)
-# Dependencies: spectacle, wl-clipboard
+# --- CONFIGURATION ---
+TEMP_DIR="/tmp/magshot"
+mkdir -p "$TEMP_DIR"
 
-set -e
-
-# --- Check Dependencies ---
-if ! command -v spectacle &> /dev/null; then
-    echo "Error: 'spectacle' is not installed."
-    exit 1
-fi
-
-if ! command -v wl-copy &> /dev/null; then
-    echo "Error: 'wl-clipboard' is not installed."
-    exit 1
-fi
-
-# --- Main Logic ---
-
-# 1. Generate unique filename
 TIMESTAMP=$(date "+%Y-%m-%d_%H-%M-%S")
 FILENAME="Screenshot_${TIMESTAMP}.png"
-TEMP_FILE="/tmp/${FILENAME}"
+TEMP_FILE="${TEMP_DIR}/${FILENAME}"
 
-# 2. Capture screenshot
-# -r: Region selection
-# -b: Background mode (no GUI)
-# -n: Non-notifying
-# -o: Output to file
-spectacle -r -b -n -o "$TEMP_FILE"
+# 1. Launch Spectacle
+# -r: Region mode
+# -n: No notification
+# -b: Background mode (Close after capture)
 
-# 3. Process to Clipboard
-# We check if the file exists because the user might have cancelled the selection (Esc)
+spectacle -r -n -b -o "$TEMP_FILE"
+
+# Small delay to ensure file is written
+sleep 0.4
+
+# 2. No file = user pressed Esc; clipboard stays untouched
 if [ -f "$TEMP_FILE" ]; then
-    # Clear clipboard
-    wl-copy --clear
-
-    # Copy as file URI (MIME: text/uri-list)
-    # This allows pasting directly into file inputs in browsers (e.g. Gmail, Slack, GitHub)
+    # Copy file URI to clipboard (Primary Goal). Allows multi-pasting into Telegram, Slack, Browser upload forms
     printf "file://%s\n" "$TEMP_FILE" | wl-copy -t text/uri-list
 fi

@@ -2,16 +2,17 @@
 
 A lightweight wrapper around **KDE Spectacle** for Wayland.
 
-MagShot solves a common issue where web applications (like Gemini, Slack, GitHub, or some CRMs) fail to handle raw image data pasted from the clipboard. Instead of raw data, MagShot saves the screenshot to `/tmp` and copies the **file URI** to the clipboard.
+MagShot solves a common issue where web applications (like Gemini, Slack, GitHub, or some CRMs) fail to handle raw image data pasted from the clipboard. Instead of raw data, MagShot saves the screenshot to `/tmp/magshot` and copies the **file URI** to the clipboard.
 
 This makes the browser treat the paste action as a "file upload" with a proper filename (e.g., `Screenshot_2025-01-13_12-00-00.png`), ensuring compatibility and correct file naming.
 
 ## Features
 
 * **Region Capture:** Select an area to screenshot immediately.
-* **Smart Clipboard:** Copies the file path (`file:///tmp/...`), not just the pixels.
+* **Smart Clipboard:** Copies the file path (`file:///tmp/magshot/...`), not just the pixels.
 * **Timestamped Files:** Automatically names files to avoid conflicts.
-* **Temp Storage:** Keeps your main folders clean by saving to `/tmp`.
+* **Temp Storage:** Keeps your main folders clean by saving to `/tmp/magshot` (wiped on reboot).
+* **Esc-safe:** Cancelling the selection leaves the clipboard untouched.
 
 ## Requirements
 
@@ -29,41 +30,22 @@ This makes the browser treat the paste action as a "file upload" with a proper f
     chmod +x magshot.sh
     sudo mv magshot.sh /usr/local/bin/magshot
 
-### Option 2: NixOS Module
+### Option 2: Nix Flake
 
-Import the following module into your `configuration.nix` or `home-manager` config:
+Add the input to your `flake.nix`:
 
-    { pkgs, ... }:
-    
-    let
-        deps = with pkgs; [
-            coreutils
-            kdePackages.spectacle
-            wl-clipboard
-        ];
-    
-        magshot = pkgs.writeShellScriptBin "magshot" ''
-            export PATH="${pkgs.lib.makeBinPath deps}:$PATH"
-            set -e
-    
-            # 1. Generate unique filename
-            TIMESTAMP=$(date "+%Y-%m-%d_%H-%M-%S")
-            FILENAME="Screenshot_''${TIMESTAMP}.png"
-            TEMP_FILE="/tmp/''${FILENAME}"
-    
-            # 2. Capture screenshot (Region, Background, Non-notify)
-            if spectacle -r -b -n -o "$TEMP_FILE"; then
-                if [ -f "$TEMP_FILE" ]; then
-                    # 3. Copy file URI to clipboard
-                    wl-copy --clear
-                    printf "file://%s\n" "$TEMP_FILE" | wl-copy -t text/uri-list
-                fi
-            fi
-        '';
-    in
-    {
-        environment.systemPackages = [ magshot ];
-    }
+    inputs.magshot = {
+      url = "github:OleksandrCEO/MagShot";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+Then install the package:
+
+    environment.systemPackages = [ magshot.packages.${system}.default ];
+
+Or try it without installing:
+
+    nix run github:OleksandrCEO/MagShot
 
 ## Usage
 
@@ -74,7 +56,7 @@ Run the command from your terminal or bind it to a hotkey (e.g., `PrintScreen`):
 **Workflow:**
 1.  The cursor changes to a crosshair.
 2.  Select the region you want to capture.
-3.  The screenshot is saved to `/tmp`.
+3.  The screenshot is saved to `/tmp/magshot`.
 4.  Paste it anywhere (Ctrl+V) — it will be pasted as a correctly named file.
 
 ## License
